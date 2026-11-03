@@ -129,6 +129,10 @@ pub enum BlockEvent {
     Process {
         name: Option<String>,
         pids: Vec<u64>,
+        /// The foreground process's working directory.
+        cwd: Option<String>,
+        /// The home directory the program inherited. Replies carry it; events don't.
+        home: Option<String>,
     },
     /// A program set the terminal's title (empty: cleared), with the pid that set it.
     Title {
@@ -203,6 +207,26 @@ pub fn parse_process(body: &Value) -> BlockEvent {
     BlockEvent::Process {
         name: program_name(foreground),
         pids,
+        cwd: foreground["cwd"]
+            .as_str()
+            .filter(|c| !c.is_empty())
+            .map(str::to_owned),
+        home: body["home"]
+            .as_str()
+            .filter(|h| !h.is_empty())
+            .map(str::to_owned),
+    }
+}
+
+/// `path` with a leading home directory shown as `~`.
+pub fn tilde(path: &str, home: Option<&str>) -> String {
+    match home.filter(|h| !h.is_empty() && *h != "/") {
+        Some(home) if path == home => "~".into(),
+        Some(home) => match path.strip_prefix(home).filter(|rest| rest.starts_with('/')) {
+            Some(rest) => format!("~{rest}"),
+            None => path.into(),
+        },
+        None => path.into(),
     }
 }
 

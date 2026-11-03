@@ -214,6 +214,10 @@ pub struct HostModel {
     pub activity: HashMap<String, BTreeMap<String, StatusRecord>>,
     /// Each terminal block's foreground program, when the server named one.
     pub programs: HashMap<String, String>,
+    /// Each terminal block's foreground working directory, with home as `~`.
+    pub cwds: HashMap<String, String>,
+    /// The home directory the server's programs inherit, from the last `process` reply.
+    pub home: Option<String>,
     /// Each terminal block's foreground process and its ancestors, by pid.
     pub foreground: HashMap<String, Vec<u64>>,
     /// Each terminal block's title, as a program last set it, and the pid that set it.
@@ -283,7 +287,19 @@ impl HostModel {
                     }
                 }
             }
-            BlockEvent::Process { name, pids } => {
+            BlockEvent::Process {
+                name,
+                pids,
+                cwd,
+                home,
+            } => {
+                if home.is_some() && self.home != home {
+                    // Directories seen before the home was known get their ~ now.
+                    for cwd in self.cwds.values_mut() {
+                        *cwd = activity::tilde(cwd, home.as_deref());
+                    }
+                    self.home = home;
+                }
                 // A progress report belongs to the program in the foreground; one that ends
                 // without clearing its report (a crash, a kill) must not leave it on the tab.
                 // Another run of the same program has the same name, so its pid counts too;
@@ -301,6 +317,13 @@ impl HostModel {
                 if left || self.programs.get(&block) != was.as_ref() {
                     self.progress.remove(&block);
                 }
+                match cwd {
+                    Some(cwd) => {
+                        let shown = activity::tilde(&cwd, self.home.as_deref());
+                        self.cwds.insert(block.clone(), shown)
+                    }
+                    None => self.cwds.remove(&block),
+                };
                 if pids.is_empty() {
                     self.foreground.remove(&block);
                 } else {
@@ -342,6 +365,7 @@ impl HostModel {
     fn forget_block(&mut self, block: &str) {
         self.activity.remove(block);
         self.programs.remove(block);
+        self.cwds.remove(block);
         self.foreground.remove(block);
         self.titles.remove(block);
         self.progress.remove(block);
@@ -1052,7 +1076,10 @@ async fn query_activity(
             let title = activity::parse_title(&reply);
             shared.update(|m| m.apply_block_event(&session, block.clone(), title));
         }
-        if workers.contains_key(&block) {
+        // Streamed blocks get process_changed events, but those don't carry the home
+        // directory, so ask one of them too while it's unknown.
+        let home_known = shared.model.lock().expect("host model").home.is_some();
+        if workers.contains_key(&block) && home_known {
             continue;
         }
         let method = format!("{}.process", activity::TERMINAL);
@@ -1374,6 +1401,7 @@ async fn run_host(
                 // Reports made while disconnected were missed; queries refill what's shown.
                 m.activity.clear();
                 m.programs.clear();
+                m.cwds.clear();
                 m.foreground.clear();
                 m.titles.clear();
                 m.progress.clear();

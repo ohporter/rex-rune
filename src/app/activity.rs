@@ -77,17 +77,50 @@ pub fn tab_name(model: &HostModel, window: &session::Window) -> String {
 }
 
 /// What a pane is called: its server label, or while that is still the default its terminal
-/// gets (its flavor's last word, such as `shell`), its program's terminal title. Display only:
-/// the server label is never changed.
+/// gets (its flavor's last word, such as `shell`), its program's terminal title, else its
+/// program and directory ("Neovim ~/src"), as the Rex macOS app shows them. Display only: the
+/// server label is never changed.
 pub fn pane_name(model: &HostModel, block: &session::LayerBlock) -> String {
     let label = block.label.as_deref().filter(|l| !l.is_empty());
     let default = block.creator_name.as_deref() == Some(TERMINAL_CREATOR)
         && label
             .is_none_or(|l| block.flavor.as_deref().and_then(|f| f.rsplit('.').next()) == Some(l));
-    let title = default
-        .then(|| block.block_id.as_deref().and_then(|b| model.title(b)))
-        .flatten();
-    title.or(label).unwrap_or("Terminal").to_owned()
+    let id = block.block_id.as_deref().filter(|_| default);
+    if let Some(title) = id.and_then(|b| model.title(b)) {
+        return title.to_owned();
+    }
+    let program = id.and_then(|b| Some((block_program(model, b)?, model.cwds.get(b))));
+    match program {
+        Some((program, Some(cwd))) => format!("{} {cwd}", program_display_name(&program)),
+        Some((program, None)) => program_display_name(&program),
+        None => label.unwrap_or("Terminal").to_owned(),
+    }
+}
+
+/// A program's name as people write it; anything unknown keeps the name it runs as.
+pub fn program_display_name(program: &str) -> String {
+    match program.to_ascii_lowercase().as_str() {
+        "nvim" => "Neovim",
+        "vim" | "vi" => "Vim",
+        "claude" => "Claude Code",
+        "codex" => "Codex",
+        "opencode" => "OpenCode",
+        "pi" => "Pi",
+        "omp" => "OMP",
+        "lazygit" => "Lazygit",
+        "bash" | "zsh" | "fish" | "sh" | "dash" | "ksh" | "tcsh" => "Shell",
+        _ => return program.to_owned(),
+    }
+    .to_owned()
+}
+
+/// One name for a program that reports itself in more than one way.
+pub fn canonical_program(name: &str) -> String {
+    match name.to_ascii_lowercase().as_str() {
+        "claude-code" | "claude code" | "claude_code" => "claude".into(),
+        "neovim" => "nvim".into(),
+        _ => name.to_owned(),
+    }
 }
 
 /// Fold a tab's records with Blocked > Error > Working > Done > Idle.
@@ -139,6 +172,8 @@ fn fold_activity<'a>(
 }
 
 /// A block's program: the one its deciding status record names, else its foreground process.
+/// Names are canonical, so a status report's "claude-code" and the process's "claude" are one
+/// program.
 pub fn block_program(model: &HostModel, block: &str) -> Option<String> {
     model
         .activity
@@ -146,6 +181,7 @@ pub fn block_program(model: &HostModel, block: &str) -> Option<String> {
         .and_then(|records| deciding(records.values()))
         .and_then(|r| r.app.clone())
         .or_else(|| model.programs.get(block).cloned())
+        .map(|p| canonical_program(&p))
 }
 
 /// The icon for a program; shells and anything unknown keep the terminal glyph.
@@ -577,6 +613,25 @@ mod tests {
             let (model, block) = pane(label);
             assert_eq!(pane_name(&model, &block), "Claude Code");
         }
+    }
+
+    #[test]
+    fn untitled_default_panes_show_their_program_and_directory() {
+        let (mut model, block) = pane(Some("shell"));
+        model.titles.clear();
+        model.programs.insert("block".into(), "nvim".into());
+        assert_eq!(pane_name(&model, &block), "Neovim");
+        model.cwds.insert("block".into(), "~/src".into());
+        assert_eq!(pane_name(&model, &block), "Neovim ~/src");
+        // Claude Code reports itself as "claude-code"; it's the same program as "claude".
+        model.programs.insert("block".into(), "claude-code".into());
+        assert_eq!(pane_name(&model, &block), "Claude Code ~/src");
+        assert_eq!(canonical_program("claude-code"), "claude");
+        // A renamed pane keeps its name whatever runs in it.
+        let (mut model, block) = pane(Some("build"));
+        model.titles.clear();
+        model.programs.insert("block".into(), "nvim".into());
+        assert_eq!(pane_name(&model, &block), "build");
     }
 
     #[test]

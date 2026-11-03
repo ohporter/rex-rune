@@ -469,6 +469,35 @@ fn a_title_lasts_while_the_program_that_set_it_runs() {
     };
     model.apply_block_event(SESSION, "b".into(), foreground(&[7, 1]));
     assert_eq!(model.title("b"), Some("nvim notes.md"));
+    // A directory seen before any reply named the home gets its ~ once one does.
+    let early =
+        activity::parse_process(&json!({"foreground": {"pid": 8, "cwd": "/home/me/early"}}));
+    model.apply_block_event(SESSION, "e".into(), early);
+    assert_eq!(
+        model.cwds.get("e").map(String::as_str),
+        Some("/home/me/early")
+    );
+    // The foreground's directory is kept, with home as ~.
+    let process = |cwd: &str| {
+        activity::parse_process(&json!({
+            "foreground": {"pid": 7, "name": "nvim", "cwd": cwd},
+            "home": "/home/me",
+        }))
+    };
+    for (cwd, shown) in [
+        ("/home/me", "~"),
+        ("/home/me/src/x", "~/src/x"),
+        ("/home/meadow", "/home/meadow"),
+        ("/etc", "/etc"),
+    ] {
+        model.apply_block_event(SESSION, "c".into(), process(cwd));
+        assert_eq!(model.cwds.get("c").map(String::as_str), Some(shown));
+    }
+    // Events carry no home; the one a reply gave still applies.
+    let event = activity::parse_process(&json!({"foreground": {"pid": 8, "cwd": "/home/me/x"}}));
+    model.apply_block_event(SESSION, "d".into(), event);
+    assert_eq!(model.cwds.get("d").map(String::as_str), Some("~/x"));
+    assert_eq!(model.cwds.get("e").map(String::as_str), Some("~/early"));
     // A child of the titling program keeps its title; the shell coming back drops it.
     model.apply_block_event(SESSION, "b".into(), foreground(&[9, 7, 1]));
     assert_eq!(model.title("b"), Some("nvim notes.md"));
@@ -505,7 +534,9 @@ fn unknown_states_kinds_and_events_stay_quiet() {
             "b".into(),
             BlockEvent::Process {
                 name: None,
-                pids: Vec::new()
+                pids: Vec::new(),
+                cwd: None,
+                home: None
             }
         ))
     );
@@ -568,6 +599,8 @@ fn progress_reports_set_and_clear_a_blocks_progress() {
     let process = |name: Option<&str>| activity::BlockEvent::Process {
         name: name.map(str::to_owned),
         pids: name.map(|_| vec![7]).unwrap_or_default(),
+        cwd: None,
+        home: None,
     };
     model.apply_block_event("s", "b".into(), process(Some("cargo")));
     model.apply_block_event(
@@ -605,6 +638,8 @@ fn progress_goes_when_another_process_of_the_same_name_takes_the_foreground() {
     let python = |pids: Vec<u64>| activity::BlockEvent::Process {
         name: Some("python".into()),
         pids,
+        cwd: None,
+        home: None,
     };
     let progress = activity::BlockEvent::Progress(Some(Set(Some(42))));
     model.apply_block_event("s", "b".into(), python(vec![11, 1]));
@@ -629,6 +664,8 @@ fn progress_goes_with_the_process_not_just_its_name() {
     let python = |pids: &[u64]| BlockEvent::Process {
         name: Some("python".into()),
         pids: pids.to_vec(),
+        cwd: None,
+        home: None,
     };
     let report = BlockEvent::Progress(Some(Set(Some(42))));
     model.apply_block_event("s", "b".into(), python(&[11, 1]));
