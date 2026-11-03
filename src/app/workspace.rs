@@ -58,7 +58,11 @@ pub struct Notice {
 
 pub struct Workspace {
     pub logo: Option<rune::Image>,
+    /// Decodes images off the UI thread; `None` until the app is set up, and in tests.
     pub images: Option<rune::ImageCache>,
+    /// Each program's own logo, by program name; `None` when this machine has none. Held so
+    /// that each decodes once.
+    pub app_icons: std::cell::RefCell<HashMap<String, Option<rune::Image>>>,
     pub options: Options,
     pub settings: Settings,
     pub settings_path: PathBuf,
@@ -209,6 +213,7 @@ impl Workspace {
         let mut this = Self {
             logo: None,
             images: None,
+            app_icons: Default::default(),
             options,
             settings,
             settings_path: path,
@@ -1621,6 +1626,21 @@ impl Workspace {
             | PaneAction::Clear
             | PaneAction::Reset => self.pane_verb(target, action, tx),
         }
+    }
+
+    /// A program's own logo from this machine's icon theme, once it has loaded.
+    pub fn app_icon(&self, program: &str, size: f32) -> Option<rune::Image> {
+        let images = self.images.as_ref()?;
+        let image = self
+            .app_icons
+            .borrow_mut()
+            .entry(program.to_owned())
+            .or_insert_with(|| {
+                super::app_icons::desktop_entry(program)
+                    .map(|entry| images.app_icon_scaled(entry, size, 2.))
+            })
+            .clone()?;
+        (image.is_ready() && image.error().is_none()).then_some(image)
     }
 
     pub fn block_label(&self, id: &str) -> String {

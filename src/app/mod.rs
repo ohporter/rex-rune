@@ -2,6 +2,7 @@
 mod about;
 mod actions;
 mod activity;
+mod app_icons;
 mod bindings;
 mod commands;
 mod dialogs;

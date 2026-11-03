@@ -175,11 +175,16 @@ fn tab_track(s: &Workspace) -> El {
                 tab_el = tab_el.radius(8.).hover(white(0.05));
             }
             let program = activity.program.as_deref();
-            let mut icon = el().key(format!("tab-icon:{id}")).child(glyph(
-                program_icon(program),
-                15.,
-                rgb(if active { ink() } else { muted() }),
-            ));
+            // The program's own logo when this machine has one, else the built-in mark.
+            let logo = program.and_then(|p| s.app_icon(p, 15.));
+            let mut icon = el().key(format!("tab-icon:{id}")).child(match logo {
+                Some(logo) => el().size(15., 15.).pixels(logo.pixels()),
+                None => glyph(
+                    program_icon(program),
+                    15.,
+                    rgb(if active { ink() } else { muted() }),
+                ),
+            });
             if let Some(program) = program {
                 icon = icon.help(program.to_owned());
             }
