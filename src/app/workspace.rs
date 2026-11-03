@@ -194,6 +194,8 @@ pub struct Workspace {
     pub notifier: Option<Notifier>,
     pub sounds: super::sounds::Sounds,
     pub sound_health: super::sounds::Health,
+    /// The system tray icon; dropping it removes the icon. `None` in tests.
+    pub tray: Option<rune::Tray>,
     /// Notifications headless tests would have sent.
     pub outbox: Vec<Note>,
     pub notification_health: super::notify::Health,
@@ -414,6 +416,7 @@ impl Workspace {
             notifier: None,
             sounds: Default::default(),
             sound_health: Default::default(),
+            tray: None,
             outbox: Vec::new(),
             notification_health: Default::default(),
             notified_tabs: Default::default(),

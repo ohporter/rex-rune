@@ -71,6 +71,7 @@ mod title_row;
 mod titles;
 mod toolbar;
 mod toolbar_reveal;
+mod tray;
 mod updates;
 mod upload;
 mod widgets;
@@ -422,6 +423,7 @@ pub fn run(
             let images = rune::ImageCache::new(wake);
             s.logo = Some(images.load(APP_ICON));
             s.images = Some(images);
+            s.tray = tray::spawn(s.handle.clone());
         }),
         on_key: Some(input::on_window_key),
         poll: Some(poll),
