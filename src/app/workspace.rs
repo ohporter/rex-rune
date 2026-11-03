@@ -132,6 +132,8 @@ pub struct Workspace {
     pub unseen_bells: HashSet<(HostId, String)>,
     pub activity_epochs: HashMap<HostId, u64>,
     pub notifier: Option<Notifier>,
+    /// The system tray icon; dropping it removes the icon. `None` in tests.
+    pub tray: Option<rune::Tray>,
     /// Notifications headless tests would have sent.
     pub outbox: Vec<Note>,
     pub integrations: super::integrations::Integrations,
@@ -270,6 +272,7 @@ impl Workspace {
             unseen_bells: HashSet::new(),
             activity_epochs: HashMap::new(),
             notifier: None,
+            tray: None,
             outbox: Vec::new(),
             integrations: Default::default(),
             ssh_setup: Default::default(),

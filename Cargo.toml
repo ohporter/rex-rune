@@ -8,7 +8,7 @@ publish = false
 
 [features]
 default = ["ui"]
-ui = ["dep:rune", "dep:rune-kit", "dep:rune-theme-opencode", "dep:zbus"]
+ui = ["dep:rune", "dep:rune-kit", "dep:rune-theme-opencode", "dep:zbus", "dep:image"]
 
 [dependencies]
 anyhow = "1"
@@ -39,6 +39,8 @@ url = "2"
 # Desktop notifications over D-Bus, with Rune's own zbus build.
 zbus = { version = "6", default-features = false, features = ["tokio", "proxy"], optional = true }
 unicode-segmentation = "1"
+# The tray icon's pixels, decoded as Rune decodes the window icon.
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 
 [profile.dev]
 debug = 1
