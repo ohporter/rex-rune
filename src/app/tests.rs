@@ -569,6 +569,28 @@ fn a_single_pane_is_full_bleed_and_a_split_keeps_its_cards() {
 }
 
 #[test]
+fn the_window_size_is_saved_once_a_resize_settles_but_not_when_maximized() {
+    use std::time::{Duration, Instant};
+    let mut ws = workspace();
+    ws.window_resized([1200., 800.], true);
+    assert_eq!(ws.save_window_size(), None, "a maximized size isn't kept");
+    ws.window_resized([1200.4, 799.6], false);
+    assert!(
+        ws.save_window_size().is_some(),
+        "waits while a drag may go on"
+    );
+    assert_eq!(ws.settings.window_size, None);
+    ws.resized = Some(Instant::now() - Duration::from_secs(2));
+    assert_eq!(ws.save_window_size(), None);
+    assert_eq!(ws.settings.window_size, Some([1200., 800.]));
+    let saved = Settings::load(&ws.settings_path).unwrap();
+    assert_eq!(saved.window_size, Some([1200., 800.]));
+    ws.window_resized([1200., 800.], false);
+    assert_eq!(ws.resized, None, "the saved size needs no new save");
+    std::fs::remove_file(&ws.settings_path).ok();
+}
+
+#[test]
 fn the_cursor_blinks_only_when_asked_and_a_key_shows_it() {
     use std::time::{Duration, Instant};
     let mut ws = workspace();

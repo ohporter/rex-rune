@@ -216,6 +216,9 @@ pub struct Settings {
     /// Read-only sibling file, never serialized into workspace.json.
     #[serde(skip)]
     pub shortcut_file: shortcuts::Shortcuts,
+    /// The window's size in points after its last resize, for the next start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub window_size: Option<[f32; 2]>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -254,6 +257,7 @@ impl Default for Settings {
             terminal_theme_declared: false,
             muted_tabs: Vec::new(),
             shortcut_file: shortcuts::Shortcuts::default(),
+            window_size: None,
         }
     }
 }

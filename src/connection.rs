@@ -53,8 +53,9 @@ pub struct Options {
     /// Use a separate workspace preferences file.
     #[arg(long)]
     pub config: Option<PathBuf>,
-    #[arg(long, default_value = "1440x900")]
-    pub window_size: String,
+    /// Startup size, as WxH; else the size the window last had, else 1440x900.
+    #[arg(long)]
+    pub window_size: Option<String>,
     /// Check signed release metadata for updates and exit (0 = up to date, 10 = update available, 1 = error).
     #[arg(long)]
     pub check_update: bool,

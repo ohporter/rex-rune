@@ -95,6 +95,8 @@ pub struct Workspace {
     pub drop_hover: Option<String>,
     /// Pane headers brought out by the pointer or by Reveal pane headers.
     pub header_reveal: super::pane_header::Reveal,
+    /// When the window last changed to a size not yet saved; cleared once it's saved.
+    pub resized: Option<std::time::Instant>,
     /// The pane area in window points, for divider drags and target outlines.
     pub area: [f32; 4],
     pub viewport: [f32; 2],
@@ -246,6 +248,7 @@ impl Workspace {
             cursor_shown: true,
             drop_hover: None,
             header_reveal: Default::default(),
+            resized: None,
             area: [0.; 4],
             viewport: [1440., 900.],
             sidebar,
@@ -1635,6 +1638,34 @@ impl Workspace {
             | PaneAction::Clear
             | PaneAction::Reset => self.pane_verb(target, action, tx),
         }
+    }
+
+    /// The window has a new size. Unless it is maximized, remember it for the next start once
+    /// resizing stops; a maximized window keeps the size it had before.
+    pub fn window_resized(&mut self, size: [f32; 2], maximized: bool) {
+        self.viewport = size;
+        if maximized || self.settings.window_size == Some(size.map(f32::round)) {
+            self.resized = None;
+            return;
+        }
+        if self.resized.is_none() {
+            self.handle.wake();
+        }
+        self.resized = Some(std::time::Instant::now());
+    }
+
+    /// Save the window's size once it has kept it for a second, so a drag writes the
+    /// preferences once. Returns how long to wait while it may still change.
+    pub fn save_window_size(&mut self) -> Option<std::time::Duration> {
+        const SETTLE: std::time::Duration = std::time::Duration::from_secs(1);
+        let left = SETTLE.saturating_sub(self.resized?.elapsed());
+        if !left.is_zero() {
+            return Some(left);
+        }
+        self.resized = None;
+        self.settings.window_size = Some(self.viewport.map(f32::round));
+        self.save();
+        None
     }
 
     /// A program's own logo from this machine's icon theme, once it has loaded.
