@@ -318,8 +318,10 @@ fn pane_card(
         Some(t) => {
             let keyboard =
                 input && s.window_focused && !t.search.as_ref().is_some_and(|edit| edit.focused);
-            let cursor = if keyboard {
+            let cursor = if keyboard && s.cursor_shown {
                 CursorLook::Block
+            } else if keyboard {
+                CursorLook::Hidden
             } else {
                 CursorLook::Hollow
             };

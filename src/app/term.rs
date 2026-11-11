@@ -558,6 +558,8 @@ impl Term {
 pub enum CursorLook {
     Block,
     Hollow,
+    /// A blinking cursor between flashes.
+    Hidden,
 }
 
 fn hash_cell(cell: &Cell, h: &mut DefaultHasher) {
@@ -1176,22 +1178,27 @@ pub fn grid(key: &str, term: &Term, m: &Metrics, look: GridLook) -> El {
         let cell = frame.cells.get(y as usize).and_then(|r| r.get(x as usize));
         let color = rgb(frame.cursor_color);
         // A pane without the keyboard always shows a hollow block, whatever the program asked.
+        // A blinking cursor's off phase draws nothing but keeps its place for the input method.
         let shape = match cursor_look {
-            CursorLook::Block => frame.cursor_shape,
-            CursorLook::Hollow => CursorShape::Hollow,
+            CursorLook::Block => Some(frame.cursor_shape),
+            CursorLook::Hollow => Some(CursorShape::Hollow),
+            CursorLook::Hidden => None,
         };
         let cursor = el().key(format!("{key}/cursor"));
         let mut cursor = match shape {
-            CursorShape::Block => cursor.absolute(px, py).size(cw, ch).fill(color),
-            CursorShape::Bar => cursor.absolute(px, py).size(2., ch).fill(color),
-            CursorShape::Underline => cursor.absolute(px, py + ch - 2.).size(cw, 2.).fill(color),
-            CursorShape::Hollow => cursor.absolute(px, py).size(cw, ch).border(1., color),
+            Some(CursorShape::Block) => cursor.absolute(px, py).size(cw, ch).fill(color),
+            Some(CursorShape::Bar) => cursor.absolute(px, py).size(2., ch).fill(color),
+            Some(CursorShape::Underline) => {
+                cursor.absolute(px, py + ch - 2.).size(cw, 2.).fill(color)
+            }
+            Some(CursorShape::Hollow) => cursor.absolute(px, py).size(cw, ch).border(1., color),
+            None => cursor.absolute(px, py).size(cw, ch),
         };
         if look.ime {
             cursor = cursor.ime_cursor();
         }
         grid = grid.child(cursor);
-        if shape == CursorShape::Block
+        if shape == Some(CursorShape::Block)
             && let Some(cell) =
                 cell.filter(|c| !c.text.is_empty() && !c.text.starts_with('\u{10eeee}'))
         {

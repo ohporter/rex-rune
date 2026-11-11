@@ -173,6 +173,11 @@ fn poll(s: &mut Workspace, _: f64, tx: &mut Tx) -> bool {
     if s.expire_notices() {
         changed = true;
     }
+    let (flipped, next) = s.step_cursor_blink();
+    changed |= flipped;
+    if let Some(next) = next {
+        tx.wake_after(next);
+    }
     let failed: Vec<String> = s
         .terminals
         .values_mut()

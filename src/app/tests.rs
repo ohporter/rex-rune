@@ -569,6 +569,33 @@ fn a_single_pane_is_full_bleed_and_a_split_keeps_its_cards() {
 }
 
 #[test]
+fn the_cursor_blinks_only_when_asked_and_a_key_shows_it() {
+    use std::time::{Duration, Instant};
+    let mut ws = workspace();
+    ws.window_focused = true;
+    ws.blink_since = Instant::now() - Duration::from_millis(600);
+    assert_eq!(ws.step_cursor_blink(), (false, None), "off by default");
+    assert!(ws.cursor_shown);
+    ws.toggle_cursor_blink();
+    assert!(ws.settings.cursor_blink);
+    ws.blink_since = Instant::now() - Duration::from_millis(600);
+    let (changed, next) = ws.step_cursor_blink();
+    assert!(changed && !ws.cursor_shown, "the second phase hides it");
+    assert!(next.is_some_and(|n| n <= Duration::from_millis(530)));
+    ws.restart_cursor_blink();
+    assert!(ws.cursor_shown, "typing shows it at once");
+    ws.window_focused = false;
+    ws.cursor_shown = false;
+    assert_eq!(
+        ws.step_cursor_blink(),
+        (true, None),
+        "an unfocused window never blinks"
+    );
+    assert!(ws.cursor_shown);
+    std::fs::remove_file(&ws.settings_path).ok();
+}
+
+#[test]
 fn compact_separators_are_straight_full_length_lines_in_both_directions() {
     for vertical in [false, true] {
         for dragging in [false, true] {

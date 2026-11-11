@@ -318,6 +318,16 @@ fn terminal(s: &Workspace) -> El {
                     "For glyphs the font lacks, before the system's own fallbacks.",
                     value(fallbacks).truncate().max_w(260.),
                 ),
+                setting(
+                    "Blinking cursor",
+                    "Blink the cursor in the focused terminal.",
+                    Switch::new(s.settings.cursor_blink)
+                        .label("Blinking cursor")
+                        .hide_label()
+                        .on_toggle(|s: &mut Workspace| s.toggle_cursor_blink())
+                        .build(kit())
+                        .key("cursor-blink-switch"),
+                ),
             ]))
             .chain(drawn.map(|words| footnote(words).key("font-drawn"))),
         ),

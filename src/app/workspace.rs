@@ -87,6 +87,10 @@ pub struct Workspace {
     pub claimed: HashSet<(HostId, String)>,
     pub handle: AppHandle<Workspace>,
     pub window_focused: bool,
+    /// When the blinking cursor's current phase began; a keypress restarts it, shown.
+    pub blink_since: std::time::Instant,
+    /// Whether the blinking cursor is in its shown phase. Always true when blinking is off.
+    pub cursor_shown: bool,
     /// The pane a file drag from another app is over.
     pub drop_hover: Option<String>,
     /// Pane headers brought out by the pointer or by Reveal pane headers.
@@ -236,6 +240,8 @@ impl Workspace {
             claimed: HashSet::new(),
             handle,
             window_focused: true,
+            blink_since: std::time::Instant::now(),
+            cursor_shown: true,
             drop_hover: None,
             header_reveal: Default::default(),
             area: [0.; 4],
@@ -1785,6 +1791,36 @@ impl Workspace {
         {
             self.refresh_integrations();
         }
+    }
+
+    /// Flip the blinking cursor when its phase is over. Returns whether it changed, and how
+    /// long until the next flip (`None` while it doesn't blink).
+    pub fn step_cursor_blink(&mut self) -> (bool, Option<std::time::Duration>) {
+        const PHASE: std::time::Duration = std::time::Duration::from_millis(530);
+        if !self.settings.cursor_blink || !self.window_focused {
+            let changed = !self.cursor_shown;
+            self.cursor_shown = true;
+            return (changed, None);
+        }
+        let elapsed = self.blink_since.elapsed();
+        let phases = elapsed.as_millis() / PHASE.as_millis();
+        let shown = phases.is_multiple_of(2);
+        let changed = shown != self.cursor_shown;
+        self.cursor_shown = shown;
+        let next = PHASE * (phases as u32 + 1) - elapsed;
+        (changed, Some(next))
+    }
+
+    /// Show the cursor and start its blink over, as typing does.
+    pub fn restart_cursor_blink(&mut self) {
+        self.blink_since = std::time::Instant::now();
+        self.cursor_shown = true;
+    }
+
+    pub fn toggle_cursor_blink(&mut self) {
+        self.settings.cursor_blink = !self.settings.cursor_blink;
+        self.restart_cursor_blink();
+        self.save();
     }
 
     pub fn set_notice_position(&mut self, position: NoticePosition) {

@@ -196,6 +196,8 @@ pub struct Settings {
     pub ui_scale: f32,
     pub notice_position: NoticePosition,
     pub notifications: NotificationsConfig,
+    /// Blink the focused terminal's cursor. Off by default.
+    pub cursor_blink: bool,
     pub updates: UpdatesConfig,
     /// Passed to `rex skill setup` as `--session-naming`, always explicitly.
     pub agent_session_naming: bool,
@@ -243,6 +245,7 @@ impl Default for Settings {
             ui_scale: 1.,
             notice_position: NoticePosition::default(),
             notifications: NotificationsConfig::default(),
+            cursor_blink: false,
             updates: UpdatesConfig::default(),
             agent_session_naming: false,
             chrome_theme: ChromeTheme::default(),
