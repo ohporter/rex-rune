@@ -117,14 +117,7 @@ fn fold_activity<'a>(
             .filter_map(|b| model.activity.get(b))
             .flat_map(|records| records.values()),
     );
-    let program = focused.and_then(|b| {
-        model
-            .activity
-            .get(b)
-            .and_then(|records| deciding(records.values()))
-            .and_then(|r| r.app.clone())
-            .or_else(|| model.programs.get(b).cloned())
-    });
+    let program = focused.and_then(|b| block_program(model, b));
     // A program's own OSC 9;4 report wins over the percentage in its status record.
     let progress = blocks
         .filter_map(|b| model.progress.get(b).copied())
@@ -143,6 +136,16 @@ fn fold_activity<'a>(
         program,
         progress,
     }
+}
+
+/// A block's program: the one its deciding status record names, else its foreground process.
+pub fn block_program(model: &HostModel, block: &str) -> Option<String> {
+    model
+        .activity
+        .get(block)
+        .and_then(|records| deciding(records.values()))
+        .and_then(|r| r.app.clone())
+        .or_else(|| model.programs.get(block).cloned())
 }
 
 /// The icon for a program; shells and anything unknown keep the terminal glyph.

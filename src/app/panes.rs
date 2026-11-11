@@ -1,17 +1,17 @@
 //! The pane area: server-placed terminals as floating cards in 8pt gutters, each with a header
-//! (label, activity, exception pill and the pane's buttons), drag handles in the gutters, and
+//! (program icon, label, activity, exception pill and the pane's buttons), drag handles in the gutters, and
 //! empty states. A tab with a single pane draws it edge to edge instead. Compact density
 //! removes card decorations and gaps from every placement. Where a header is, and whether it
 //! is a row or floats over the terminal, is `pane_header`'s to say.
 //! Cards spring when the layout changes; the terminal grid inside never animates.
 use super::{
-    activity::{pane_activity, progress_bar, tab_progress, tab_word},
+    activity::{block_program, pane_activity, program_icon, progress_bar, tab_progress, tab_word},
     find,
     pane_header::{self, Placement, full_bleed},
     panel::{Form, Intent, PanelKind},
     term::{self, CursorLook, GridLook, Metrics, MouseGesture},
     theme::*,
-    widgets::{Pill, pill},
+    widgets::{Pill, glyph, pill},
     workspace::{DividerDrag, Workspace},
 };
 use rex_linux::{
@@ -89,6 +89,21 @@ fn header(
     m: &Metrics,
 ) -> El {
     let label = s.pane_name(block);
+    let tone = rgb(if focused { ink() } else { muted() });
+    // The program's mark, as on the tabs; its name is the label and the tooltip. A narrow
+    // header has no room for it.
+    let icon = (width >= pane_header::ROOMY).then(|| {
+        let program = block_program(s.model(), block);
+        let icon = el().key(format!("pane-icon:{block}")).child(glyph(
+            program_icon(program.as_deref()),
+            14.,
+            tone,
+        ));
+        match program {
+            Some(program) => icon.label(program.clone()).help(program),
+            None => icon,
+        }
+    });
     // The tab's words for this pane alone; Done and Bell stay with the tab, which they latch.
     let activity = pane_activity(s.model(), block);
     let word = tab_word(&activity, false, false)
@@ -127,10 +142,11 @@ fn header(
         .on_secondary_press(move |s: &mut Workspace, p, _| {
             s.pane_menu(menu_id.clone(), Some((p.x, p.y)))
         })
+        .children(icon)
         .child(
             text(label.clone())
                 .font(medium(11.5))
-                .color(rgb(if focused { ink() } else { muted() }))
+                .color(tone)
                 .truncate()
                 .help_when_truncated(label)
                 .shrink(),

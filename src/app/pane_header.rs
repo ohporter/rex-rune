@@ -36,8 +36,9 @@ const REVEAL_AFTER: Duration = Duration::from_millis(90);
 const HIDE_AFTER: Duration = Duration::from_millis(220);
 /// An action that cannot run now keeps its place at this opacity.
 pub const UNAVAILABLE: f32 = 0.35;
-/// Below this width a header keeps Zoom and Close only; the pane menu has the splits.
-const ROOMY: f32 = 200.;
+/// Below this width a header keeps Zoom and Close only; the pane menu has the splits. The
+/// program icon goes too, so the buttons stay inside the pane.
+pub const ROOMY: f32 = 200.;
 
 /// Headers brought out without a setting change. Never saved.
 #[derive(Default)]

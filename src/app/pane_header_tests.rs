@@ -84,6 +84,32 @@ fn a_split_panes_header_ends_in_its_four_buttons() {
 }
 
 #[test]
+fn a_pane_header_starts_with_its_programs_icon() {
+    let (mut ws, _host) = tabbed_workspace("split");
+    ws.hosts[0]
+        .model
+        .programs
+        .insert("block:c".into(), "nvim".into());
+    let mut rt = runtime(ws);
+    settle(&mut rt);
+    for block in ["block:b", "block:c"] {
+        let header = rect(&rt, &format!("pane-header:{block}"));
+        let icon = rect(&rt, &format!("pane-icon:{block}"));
+        assert!(
+            icon[0] >= header[0] && icon[0] + icon[2] <= header[0] + header[2],
+            "{block}: the icon is in its header"
+        );
+    }
+    assert_eq!(
+        element(&rt, "pane-icon:block:c").label.as_deref(),
+        Some("nvim"),
+        "a pane with a program names it"
+    );
+    assert_eq!(element(&rt, "pane-icon:block:b").label, None);
+    std::fs::remove_file(&rt.state.settings_path).ok();
+}
+
+#[test]
 fn header_buttons_act_on_their_own_pane_and_close_asks_by_name() {
     let (mut rt, host) = drawn("split", PaneHeader::Auto, PaneDensity::Comfortable);
     assert_eq!(rt.state.focused_block().as_deref(), Some("block:b"));
@@ -599,6 +625,7 @@ fn a_narrow_pane_keeps_zoom_and_close() {
     assert!(narrow[2] < 200., "{narrow:?}");
     assert!(has(&rt, "pane-zoom:block:b") && has(&rt, "pane-close:block:b"));
     assert!(!has(&rt, "pane-split-right:block:b") && !has(&rt, "pane-split-down:block:b"));
+    assert!(!has(&rt, "pane-icon:block:b"), "no room for the icon");
     let close = rect(&rt, "pane-close:block:b");
     assert!(
         close[0] + close[2] <= narrow[0] + narrow[2],
