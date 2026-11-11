@@ -1953,7 +1953,11 @@ fn a_tab_folds_its_records_by_priority_and_shows_its_program() {
     let single = tab_activity(model, &view.windows[0]);
     assert_eq!(single.state, Idle);
     assert_eq!(single.program.as_deref(), Some("nvim"));
-    assert!(std::ptr::eq(program_icon(Some("nvim")), &super::theme::VIM));
+    assert!(std::ptr::eq(
+        program_icon(Some("nvim")),
+        &super::theme::NEOVIM
+    ));
+    assert!(std::ptr::eq(program_icon(Some("vim")), &super::theme::VIM));
     assert_eq!(tab_word(&single, false, false), None);
     assert_eq!(
         tab_word(&single, false, true).map(|word| word.0),

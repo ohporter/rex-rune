@@ -192,7 +192,8 @@ pub fn program_icon(program: Option<&str>) -> &'static rune::Icon {
         Some("opencode") => &OPENCODE,
         // OMP is built on Pi and shares its skill.
         Some("pi" | "omp") => &PI,
-        Some("nvim" | "vim" | "vi") => &VIM,
+        Some("nvim") => &NEOVIM,
+        Some("vim" | "vi") => &VIM,
         Some("git" | "lazygit" | "tig") => &GIT,
         Some("cargo" | "rustc" | "rustup") => &CRATE,
         Some("ssh" | "mosh") => &KEY,

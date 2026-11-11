@@ -526,6 +526,7 @@ icon!(
     r#"path d="m8 8 2 2-2 2""#,
     r#"path d="M11 12.5h1.5""#
 );
+icon!(NEOVIM, "rex-neovim", r#"path d="M5 16.5V4.5l10 11V3.5""#);
 icon!(
     VIM,
     "rex-vim",

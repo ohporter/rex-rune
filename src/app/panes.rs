@@ -89,14 +89,19 @@ fn header(
     m: &Metrics,
 ) -> El {
     let label = s.pane_name(block);
-    let tone = rgb(if focused { ink() } else { muted() });
+    // As in the macOS app: an unfocused pane's header is ink at 82%, not the muted grey.
+    let tone = if focused {
+        rgb(ink())
+    } else {
+        rgb(ink()).alpha(0.82)
+    };
     // The program's mark, as on the tabs; its name is the label and the tooltip. A narrow
     // header has no room for it.
     let icon = (width >= pane_header::ROOMY).then(|| {
         let program = block_program(s.model(), block);
         let icon = el().key(format!("pane-icon:{block}")).child(glyph(
             program_icon(program.as_deref()),
-            14.,
+            15.,
             tone,
         ));
         match program {
@@ -145,7 +150,7 @@ fn header(
         .children(icon)
         .child(
             text(label.clone())
-                .font(medium(11.5))
+                .font(medium(13.))
                 .color(tone)
                 .truncate()
                 .help_when_truncated(label)
