@@ -199,8 +199,9 @@ fn header(
         text(label.clone())
             .key(format!("pane-name:{block}"))
             .font(medium(11.5))
-            .color(rgb(if focused { ink() } else { muted() }).alpha(fade))
-            .group_color(rgb(if focused { ink() } else { muted() }))
+            // As in the macOS app: an unfocused pane's name is ink at 82%, not the muted grey.
+            .color(rgb(ink()).alpha(if focused { 1. } else { 0.82 } * fade))
+            .group_color(rgb(ink()).alpha(if focused { 1. } else { 0.82 }))
             .truncate()
             .help_when_truncated(label)
             .shrink(),
